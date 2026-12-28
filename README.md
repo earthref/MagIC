@@ -14,10 +14,32 @@ Pull the **develop** branch and branch it to a **user/[user name]** branch or a 
 
 Check out the new branch in **Git** and make changes in **Visual Studio Code**.
 
-Retrieve the latest packages in the terminal by typing:
+Install the packages in the terminal by typing:
 
 ```
-meteor npm update
+meteor npm ci
+```
+
+This installs the exact versions listed in `package-lock.json`. Avoid `meteor npm update` for setting up, since it installs newer versions and changes `package.json` and `package-lock.json`. To add a package, use `meteor npm install [package name]`.
+
+On a Mac with Apple Silicon, some packages have to be compiled during the install. If it fails, install the build tools and run `meteor npm ci` again:
+
+```
+xcode-select --install
+brew install pkg-config cairo pango libpng jpeg giflib librsvg
+```
+
+If the error mentions `distutils`, the installed Python is too new for this version of npm. Use Python 3.10:
+
+```
+brew install python@3.10
+npm_config_python="$(brew --prefix python@3.10)/bin/python3.10" meteor npm ci
+```
+
+If **Meteor** later stops with `Cannot find module` and a file name ending in `.node`, rebuild the compiled packages:
+
+```
+meteor npm rebuild bcrypt fibers
 ```
 
 Run the **Meteor** application by typing:
