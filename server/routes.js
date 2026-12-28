@@ -5,16 +5,23 @@ import { svs } from '/lib/modules/er/suggested_vocabularies';
 import { methodCodes } from '/lib/configs/magic/method_codes';
 import { models } from '/lib/configs/magic/data_models';
 
-Picker.route('/vocabularies/controlled.json', function(params, request, response, next) {
-  response.setHeader('Content-Type', "text/plain;charset=utf-8");
-  response.statusCode = 200;
-  response.end(JSON.stringify(cvs, null, '\t'));
+// The deployed app has the /MagIC path prefix and Picker sees the request before
+// Meteor strips it, so the vocabularies are also served under /MagIC. The FIESTA
+// API reads /MagIC/vocabularies/controlled.json and /MagIC/method-codes.json.
+['/vocabularies/controlled.json', '/MagIC/vocabularies/controlled.json'].forEach((path) => {
+  Picker.route(path, function(params, request, response, next) {
+    response.setHeader('Content-Type', "text/plain;charset=utf-8");
+    response.statusCode = 200;
+    response.end(JSON.stringify(cvs, null, '\t'));
+  });
 });
 
-Picker.route('/vocabularies/suggested.json', function(params, request, response, next) {
-  response.setHeader('Content-Type', "text/plain;charset=utf-8");
-  response.statusCode = 200;
-  response.end(JSON.stringify(svs, null, '\t'));
+['/vocabularies/suggested.json', '/MagIC/vocabularies/suggested.json'].forEach((path) => {
+  Picker.route(path, function(params, request, response, next) {
+    response.setHeader('Content-Type', "text/plain;charset=utf-8");
+    response.statusCode = 200;
+    response.end(JSON.stringify(svs, null, '\t'));
+  });
 });
 
 Picker.route('/MagIC/method-codes.json', function(params, request, response, next) {
