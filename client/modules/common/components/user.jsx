@@ -3,6 +3,7 @@ import _ from 'lodash';
 import React, { useState } from 'react';
 import { Button, Icon, Form, Table, Modal, Segment, Message, Dimmer, Loader, Divider } from 'semantic-ui-react';
 import Cookies from 'js-cookie';
+import { saveSession } from '/client/modules/common/session';
 import owasp from 'owasp-password-strength-test';
 import uuid from 'uuid';
 import * as EmailValidator from 'email-validator';
@@ -47,6 +48,7 @@ export function User({ openInitially, className, portal }) {
 				setError(error);
 			} else {
 				console.log(user);
+				saveSession(user);
 				Cookies.set('mail_id', user.id, Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
 				Cookies.set('user_id', user.handle || `user${user.id}`, Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
 				if (user.name)
@@ -448,6 +450,7 @@ export function User({ openInitially, className, portal }) {
 									setError(error);
 								} else {
 									console.log(user);
+									saveSession(user);
 									Cookies.set('mail_id', user.id, Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
 									Cookies.set('user_id', user.handle || `user${user.id}`, Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
 									if (user.name)

@@ -5,6 +5,8 @@ import _ from "lodash";
 import moment from "moment";
 import request from "request";
 
+import { callInternal } from "./auth";
+
 import { Collections, collectionDefinitions } from "/lib/collections";
 
 import { MongoInternals } from "meteor/mongo";
@@ -91,7 +93,7 @@ export default function () {
 
       try {
         return await new Promise((resolve) => {
-          Meteor.call(
+          callInternal(
             "s3ListObjects",
             {
               bucket: "magic-plots",
@@ -122,7 +124,7 @@ export default function () {
 
       try {
         return await new Promise((resolve) => {
-          Meteor.call(
+          callInternal(
             "s3GetObjectBase64",
             {
               bucket: "magic-plots",
@@ -151,7 +153,7 @@ export default function () {
       console.log("magicGetPrivateContribution", id, user, attempt);
 
       try {
-        return await Meteor.call("s3GetObject", {
+        return await callInternal("s3GetObject", {
           bucket: `magic-private-contributions/${id}`,
           key: `magic_contribution_${id}.txt`,
           encoding: "utf-8",
@@ -174,7 +176,7 @@ export default function () {
       console.log("magicGetPrivateContributionZip", id, user, attempt);
 
       try {
-        return await Meteor.call("s3GetObject", {
+        return await callInternal("s3GetObject", {
           bucket: `magic-private-contributions/${id}`,
           key: `magic_contribution_${id}.zip`,
         });
@@ -196,7 +198,7 @@ export default function () {
       console.log("magicGetPublicContribution", id, user, attempt);
 
       try {
-        return await Meteor.call("s3GetObject", {
+        return await callInternal("s3GetObject", {
           bucket: `magic-activated-contributions/${id}`,
           key: `magic_contribution_${id}.txt`,
           encoding: "utf-8",
@@ -215,7 +217,7 @@ export default function () {
       console.log("magicGetPublicContributionZip", id, user, attempt);
 
       try {
-        return await Meteor.call("s3GetObject", {
+        return await callInternal("s3GetObject", {
           bucket: `magic-activated-contributions/${id}`,
           key: `magic_contribution_${id}.zip`,
         });
@@ -233,7 +235,7 @@ export default function () {
       console.log("magicGetPublicContributions", ids, fileName, user, attempt);
 
       try {
-        return await Meteor.call("s3GetObjectsZip", {
+        return await callInternal("s3GetObjectsZip", {
           fileName,
           objects: ids.map((id) => {
             return {
