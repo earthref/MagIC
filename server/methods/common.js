@@ -7,6 +7,8 @@ import fs from 'fs';
 import path from 'path';
 import moment from 'moment';
 
+import { callInternal } from './auth';
+
 export default function () {
 
   Meteor.methods({
@@ -24,7 +26,7 @@ export default function () {
     async updateUserWithORCID({id, code}) {
       let orcid, token, existingUser, user;
       if (id) try {
-        user = await Meteor.call('esGetUserByID', {id});
+        user = await callInternal('esGetUserByID', {id});
         orcid = user && user.orcid && user.orcid.id;
         token = user && user.orcid && user.orcid.token;
         existingUser = user;
@@ -53,7 +55,7 @@ export default function () {
         );
       }
       if (orcid) try {
-        existingUser = await Meteor.call('esGetUserByORCID', {orcid});
+        existingUser = await callInternal('esGetUserByORCID', {orcid});
       } catch (error) {
         console.error('updateUserWithORCID esGetUserByORCID', orcid, error);
       }
@@ -76,8 +78,8 @@ export default function () {
         }).map(x => { return { email: x.email, verified: x.verified, primary: x.primary }});
         for (x of emailsSortedByMostReliable) {
           try {
-            if (!existingUser) {
-              let users = await Meteor.call('esGetUsersByEmail', {email: x.email});
+            if (!existingUser && x.verified) {
+              let users = await callInternal('esGetUsersByEmail', {email: x.email});
               let orcidUsers = users && users.filter(x => x && x.orcid && x.orcid.id === orcid) || undefined;
               existingUser = orcidUsers && orcidUsers.length && orcidUsers[0] || users[0];
             }
@@ -117,9 +119,9 @@ export default function () {
         }
         if (existingUser) {
           user = _.merge(existingUser, newUser);
-          await Meteor.call('esUpdateUserORCID', user);
+          await callInternal('esUpdateUserORCID', user);
         } else {
-          user = await Meteor.call('esCreateUserFromORCID', newUser);
+          user = await callInternal('esCreateUserFromORCID', newUser);
         }
       } catch (error) {
         // console.error('orcidLogin Record Request', error);

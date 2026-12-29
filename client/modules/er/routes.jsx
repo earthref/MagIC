@@ -1,4 +1,5 @@
 import Cookies from 'js-cookie';
+import { clearSession } from '/client/modules/common/session';
 import React from 'react';
 import queryString from 'query-string'
 import {Switch, Route, Redirect} from 'react-router-dom';
@@ -39,6 +40,7 @@ const Routes = () => (
       </Page>
     }/>
     <Route exact path="/log-out" render={({location}) => {
+      clearSession();
       Cookies.remove('mail_id', Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
       Cookies.remove('user_id', Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
       Cookies.remove('name', Meteor.isDevelopment ? {} : { domain: '.earthref.org'});

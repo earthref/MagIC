@@ -1881,6 +1881,7 @@ class SearchSummariesListItem extends React.Component {
         {
           index,
           id: item.summary.contribution.id,
+          privateKey: item.summary.contribution._private_key,
           tables: ["locations", "sites", "samples", "specimens"],
         },
         (error, c) => {

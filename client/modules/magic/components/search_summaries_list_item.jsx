@@ -146,19 +146,19 @@ class SearchSummariesListItem extends React.Component {
           <button type="submit" className="ui basic tiny fluid compact icon header purple button"
             style={{padding: '20px 0', height: '100px'}} onClick={function (id, e) {
               document.getElementById('downloadButton' + id).className = "ui spinner loading icon";
-              Meteor.call(_is_activated ? 'magicGetPublicContributionZip' : 'magicGetPrivateContributionZip', id, '@' + Cookies.get('user_id'), Meteor.isDevelopment ? {} : { domain: '.earthref.org'}, function (id, error, source) {
+              Meteor.call(_is_activated ? 'magicGetPublicContributionZip' : 'magicGetPrivateContributionZip', id, '@' + Cookies.get('user_id'), { privateKey: item.summary.contribution._private_key }, function (id, error, source) {
                 if (source) {
                   let blob = new Blob([source], {type: "application/zip"});
                   saveAs(blob, 'magic_contribution_' + id + '.zip');
                   document.getElementById('downloadButton' + id).className = "ui file text outline icon";
                 } else {
-                  Meteor.call(_is_activated ? 'magicGetPublicContribution' : 'magicGetPrivateContribution', id, '@' + Cookies.get('user_id'), Meteor.isDevelopment ? {} : { domain: '.earthref.org'}, function (id, error, source) {
+                  Meteor.call(_is_activated ? 'magicGetPublicContribution' : 'magicGetPrivateContribution', id, '@' + Cookies.get('user_id'), { privateKey: item.summary.contribution._private_key }, function (id, error, source) {
                     if (source) {
                       let blob = new Blob([source], {type: "text/plain;charset=utf-8"});
                       saveAs(blob, 'magic_contribution_' + id + '.txt');
                       document.getElementById('downloadButton' + id).className = "ui file text outline icon";
                     } else {
-                      Meteor.call('esGetContribution', {index, id}, function (id, error, c) {
+                      Meteor.call('esGetContribution', {index, id, privateKey: item.summary.contribution._private_key}, function (id, error, c) {
                         if (!error && c) {
                           const exporter = new ExportContribution({});
                           let blob = new Blob([exporter.toText(c)], {type: "text/plain;charset=utf-8"});
@@ -1627,7 +1627,7 @@ class SearchSummariesListItem extends React.Component {
     console.log('item', item);
     const isPrivate = item.summary && item.summary.contribution && item.summary.contribution._is_activated !== 'true';
     if (!this.state.contributionData && item && item.summary && item.summary.contribution)
-      Meteor.call('esGetContribution', { index, id: item.summary.contribution.id, tables: ['locations', 'sites', 'samples', 'specimens'] }, (error, c) => {
+      Meteor.call('esGetContribution', { index, id: item.summary.contribution.id, privateKey: item.summary.contribution._private_key, tables: ['locations', 'sites', 'samples', 'specimens'] }, (error, c) => {
         console.log('esGetContribution', error, c);
         if (!error && c) {
           let row_id = 1;
@@ -1683,7 +1683,7 @@ class SearchSummariesListItem extends React.Component {
     if (item && item.summary && item.summary.contribution && this.state.validation === undefined) {
       this.setState({ validation: {} });
       console.log("esValidatePrivateContribution")
-      Meteor.call("esValidatePrivateContribution", { index: index, id: item.summary.contribution.id, contributor: "@" + Cookies.get("user_id", Meteor.isDevelopment ? {} : { domain: '.earthref.org' }) },
+      Meteor.call("esValidatePrivateContribution", { index: index, id: item.summary.contribution.id, privateKey: item.summary.contribution._private_key, contributor: "@" + Cookies.get("user_id", Meteor.isDevelopment ? {} : { domain: '.earthref.org' }) },
         (error, validation) => {
           console.log("esValidatePrivateContribution", validation);
           this.setState({ validation });
@@ -1761,7 +1761,7 @@ class SearchSummariesListItem extends React.Component {
               if (data && !this.state.dataEdited) this.setState({ dataEdited: true, validation: undefined });
               this.contributionDataEdited = data;
               console.log("contributionDataEdited", this.contributionDataEdited);
-              Meteor.call("esValidatePrivateContribution", {index: index, id: item.summary.contribution.id, contributor: "@" + Cookies.get("user_id", Meteor.isDevelopment ? {} : { domain: '.earthref.org'})},
+              Meteor.call("esValidatePrivateContribution", {index: index, id: item.summary.contribution.id, privateKey: item.summary.contribution._private_key, contributor: "@" + Cookies.get("user_id", Meteor.isDevelopment ? {} : { domain: '.earthref.org'})},
                 (error, validation) => {
                   this.setState({validation})
                 }

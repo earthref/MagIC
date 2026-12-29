@@ -6,6 +6,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import moment from 'moment';
 import Cookies from 'js-cookie';
+import { clearSession } from '/client/modules/common/session';
 
 import {portals} from '/lib/configs/portals';
 
@@ -100,6 +101,7 @@ class Layout extends React.Component {
         <div className="ui top fixed secondary pointing menu right-menu">
           {(Cookies.get('mail_id', Meteor.isDevelopment ? {} : { domain: '.earthref.org'}) && Cookies.get('name', Meteor.isDevelopment ? {} : { domain: '.earthref.org'})) && 
             <a className="ui button item" onClick={(e) => {
+              clearSession();
               Cookies.remove('mail_id', Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
               Cookies.remove('user_id', Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
               Cookies.remove('name', Meteor.isDevelopment ? {} : { domain: '.earthref.org'});
