@@ -128,7 +128,10 @@ async function s3GetObjectsZip({objects, fileName}) {
       const zipPath = path.join(downloadsPath, uuid.v4());
       fs.mkdirSync(zipPath);
       const archive = Archiver('zip');
-      const output = fs.createWriteStream(`${zipPath}/${fileName}`);
+      // The zip goes in its own new folder under a fixed name: the caller's file name is
+      // not part of any path.
+      const zipFile = path.join(zipPath, 'download.zip');
+      const output = fs.createWriteStream(zipFile);
       archive.on('error', error => { throw new Error(`${error.name} ${error.code} ${error.message} ${error.path} ${error.stack}`); });
       archive.pipe(output);
       objects.forEach(object => {
@@ -137,7 +140,7 @@ async function s3GetObjectsZip({objects, fileName}) {
         archive.append(stream, { name: object.key });
       })
       archive.finalize();
-      output.on('close', () => resolve(fs.readFileSync(`${zipPath}/${fileName}`)));
+      output.on('close', () => resolve(fs.readFileSync(zipFile)));
       archive.on('error', (err) => reject(err));
     } catch (e) {
       console.error("s3GetObjectsZip", `Failed to retrieve and zip S3 objects`, e);

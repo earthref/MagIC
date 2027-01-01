@@ -16,7 +16,7 @@ import ValidateContribution from "/lib/modules/magic/validate_contribution.js";
 import { versions } from "/lib/configs/magic/data_models";
 import { levels } from "/lib/configs/magic/search_levels.js";
 import { s3UploadObject, s3DeleteKeys } from "./s3";
-import { callInternal } from "./auth";
+import { callInternal, handleHasContributions } from "./auth";
 import { resolveTxt } from "dns";
 
 const saltRounds = 10;
@@ -2093,7 +2093,12 @@ export default function () {
             sort: { id: "desc" },
           },
         });
-        if (resp.body.hits.total.value === 0) return handle;
+        // A handle that contributions are attributed to is not available either.
+        if (
+          resp.body.hits.total.value === 0 &&
+          !(await handleHasContributions(handle))
+        )
+          return handle;
         for (x of [...Array(1000).keys()]) {
           resp = await esClient.search({
             index: erUsersIndex,
@@ -2104,7 +2109,11 @@ export default function () {
               sort: { id: "desc" },
             },
           });
-          if (resp.body.hits.total.value === 0) return handle + (x + 1);
+          if (
+            resp.body.hits.total.value === 0 &&
+            !(await handleHasContributions(handle + (x + 1)))
+          )
+            return handle + (x + 1);
         }
       } catch (error) {
         console.error("esNextAvailableHandleFromEmail", email, error.message);

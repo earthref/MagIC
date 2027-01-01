@@ -144,6 +144,34 @@ export async function getUserIDByHandle(handle) {
   return fallback ? parseInt(fallback[1]) : undefined;
 }
 
+// Every app's contributions index: they share one cluster, and one EarthRef account.
+const contributionIndices = ["magic", "cdr", "karar", "kdd"];
+
+// Whether contributions are attributed to this handle in any app. Contributions name their
+// contributor by handle, so a handle with contributions belongs to whoever made them, even
+// when no account has it any more.
+export async function handleHasContributions(handle) {
+  handle = `@${String(handle).toLowerCase()}`;
+  const resp = await esClient.search({
+    index: contributionIndices.join(","),
+    ignore_unavailable: true,
+    size: 0,
+    body: {
+      terminate_after: 1,
+      query: {
+        term: {
+          "summary.contribution.contributor.raw": {
+            value: handle,
+            case_insensitive: true,
+          },
+        },
+      },
+    },
+  });
+  const total = resp.body.hits.total;
+  return (typeof total === "object" ? total.value : total) > 0;
+}
+
 // The logged in user, or undefined.
 export async function optionalUser(invocation) {
   try {
@@ -283,6 +311,117 @@ export function userForClient(invocation, user, { logIn = false } = {}) {
 //   after(invocation, result, args) may replace the result (always runs);
 //   logsIn marks a method whose `after` binds the connection to a user.
 export const PUBLIC = {};
+
+// Searching is public, and the caller writes the query. The search methods add their own
+// filters (latest version, activated, type) beside it, so a query can only narrow what they
+// allow, as long as:
+//  - the index is the app's own, whatever the caller names;
+//  - queries and filters are lists of query objects (the methods skip anything else, and
+//    with it their own activated filter);
+//  - a private key opens private contributions only as a plain list of keys to match;
+//  - counting contributions that are not activated is for their contributor;
+//  - nothing runs a script or reads another index.
+const privateKeyField = "summary.contribution._private_key";
+const activatedField = "summary.contribution._is_activated";
+const contributorField = "summary.contribution.contributor.raw";
+const forbiddenSearchKeys = [
+  "index",
+  "script",
+  "_script",
+  "scripted_metric",
+  "script_score",
+  "script_fields",
+  "runtime_mappings",
+  "wrapper",
+  "percolate",
+];
+
+function isPlainObject(value) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+function checkSearchClause(value, depth = 0) {
+  if (depth > 32) throw denied("Unrecognized search.");
+  if (Array.isArray(value))
+    value.forEach((item) => checkSearchClause(item, depth + 1));
+  else if (value !== null && typeof value === "object") {
+    if (!isPlainObject(value)) throw denied("Unrecognized search.");
+    Object.keys(value).forEach((key) => {
+      if (forbiddenSearchKeys.includes(key)) throw denied("Unrecognized search.");
+      checkSearchClause(value[key], depth + 1);
+    });
+  }
+}
+
+function searchClauses(clauses) {
+  if (clauses === undefined || clauses === null) return [];
+  if (!Array.isArray(clauses) || !clauses.every(isPlainObject))
+    throw denied("Unrecognized search.");
+  return clauses;
+}
+
+export function searchGuard(appIndex) {
+  return {
+    async before(invocation, [params, ...rest]) {
+      if (!isPlainObject(params)) throw denied("Unrecognized search.");
+      const queries = searchClauses(params.queries);
+      const filters = searchClauses(params.filters);
+      ["type", "countField"].forEach((name) => {
+        if (params[name] !== undefined && typeof params[name] !== "string")
+          throw denied("Unrecognized search.");
+      });
+      [queries, filters, params.aggs, params.sort, params.source].forEach(
+        (value) => checkSearchClause(value)
+      );
+
+      // A private key: { terms: { [privateKeyField]: [key, ...] } } and nothing else.
+      queries.forEach((query) => {
+        if (!isPlainObject(query.terms) || !(privateKeyField in query.terms)) return;
+        const keys = query.terms[privateKeyField];
+        if (
+          Object.keys(query).length !== 1 ||
+          Object.keys(query.terms).length !== 1 ||
+          !Array.isArray(keys) ||
+          !keys.every((key) => typeof key === "string")
+        )
+          throw denied("Unrecognized search.");
+      });
+
+      const next = { ...params, index: appIndex, queries, filters };
+
+      // esCount leaves out its activated filter when the caller names that field, for the
+      // contributor's own counts of private contributions.
+      const countsPrivate = [...queries, ...filters].some(
+        (clause) =>
+          isPlainObject(clause.term) &&
+          activatedField in clause.term &&
+          clause.term[activatedField] !== "true"
+      );
+      if (countsPrivate) {
+        const user = await requireUser(invocation);
+        if (!user.isAdmin) {
+          const own = [user.contributor];
+          filters.forEach((clause) => {
+            const named = isPlainObject(clause.term) && clause.term[contributorField];
+            if (
+              typeof named === "string" &&
+              named.toLowerCase() === user.contributor &&
+              !own.includes(named)
+            )
+              own.push(named);
+          });
+          next.filters = [...filters, { terms: { [contributorField]: own } }];
+        }
+      }
+      return [next, ...rest];
+    },
+  };
+}
 export const INTERNAL = {
   before() {
     throw denied();
