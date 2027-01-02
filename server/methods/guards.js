@@ -7,7 +7,9 @@ import {
   PUBLIC,
   INTERNAL,
   secureMethods,
+  searchGuard,
   getUserIDByHandle,
+  handleHasContributions,
   requireUser,
   optionalUser,
   requireSelf,
@@ -87,15 +89,26 @@ const ownAccount = {
   after: (invocation, user) => userForClient(invocation, user),
 };
 
+// Searches stay in this app's index. See searchGuard in auth.js.
+const search = searchGuard(appIndex);
+
+// The columns of the contribution row that esUpdateContributionData may set.
+const contributionDataFields = ["lab_names", "funding", "supplemental_links"];
+
 export default function () {
   secureMethods({
     // Searching: activated contributions, or private ones by private key.
-    esBuckets: PUBLIC,
-    esCount: PUBLIC,
-    esPage: PUBLIC,
-    esScroll: PUBLIC,
-    esScrollByID: PUBLIC,
-    esContributionIDs: PUBLIC,
+    esBuckets: search,
+    esCount: search,
+    esPage: search,
+    esScroll: search,
+    esScrollByID: {
+      before(invocation, [scrollID]) {
+        if (typeof scrollID !== "string")
+          throw new Meteor.Error("not-authorized", "Unrecognized search.");
+      },
+    },
+    esContributionIDs: search,
 
     // Private contributions.
     esCreatePrivateContribution: {
@@ -119,7 +132,20 @@ export default function () {
     esUpdatePrivateSummaries: contributor(),
     esUpdateContributionName: contributor(),
     esUpdateContributionDescription: contributor(),
-    esUpdateContributionData: contributor(),
+    esUpdateContributionData: {
+      // The field name becomes part of the update script.
+      async before(invocation, args) {
+        const [params = {}] = args;
+        if (
+          !contributionDataFields.includes(params.field) ||
+          !Array.isArray(params.list) ||
+          !params.list.every((item) => typeof item === "string") ||
+          typeof params.delimiter !== "string"
+        )
+          throw new Meteor.Error("not-authorized", "Unrecognized field.");
+        return contributor().before(invocation, args);
+      },
+    },
     esUpdateContributionReference: contributor(),
     esActivateContribution: contributor(),
     esDeletePrivateContribution: contributor({ allowActivated: false }),
@@ -160,6 +186,9 @@ export default function () {
             );
           const takenBy = await getUserIDByHandle(handle);
           if (takenBy !== undefined && String(takenBy) !== String(params.id))
+            throw new Meteor.Error("esUpdateUser", "The handle already exists.");
+          // A handle no account has, but with contributions, belongs to their contributor.
+          if (takenBy === undefined && (await handleHasContributions(handle)))
             throw new Meteor.Error("esUpdateUser", "The handle already exists.");
         }
         return undefined;
