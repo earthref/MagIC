@@ -95,6 +95,10 @@ const search = searchGuard(appIndex);
 // The columns of the contribution row that esUpdateContributionData may set.
 const contributionDataFields = ["lab_names", "funding", "supplemental_links"];
 
+// An activated contribution is the public record: its data, reference and description
+// change only through a new version. Its name, lab names, funding and links stay editable.
+const published = { allowActivated: false };
+
 export default function () {
   secureMethods({
     // Searching: activated contributions, or private ones by private key.
@@ -127,11 +131,11 @@ export default function () {
     esGetPrivateContributionSummary: reader,
     esGetContribution: reader,
     esValidatePrivateContribution: reader,
-    esUpdatePrivateContribution: contributor(),
-    esUpdatePrivatePreSummaries: contributor(),
-    esUpdatePrivateSummaries: contributor(),
+    esUpdatePrivateContribution: contributor(published),
+    esUpdatePrivatePreSummaries: contributor(published),
+    esUpdatePrivateSummaries: contributor(published),
     esUpdateContributionName: contributor(),
-    esUpdateContributionDescription: contributor(),
+    esUpdateContributionDescription: contributor(published),
     esUpdateContributionData: {
       // The field name becomes part of the update script.
       async before(invocation, args) {
@@ -146,8 +150,8 @@ export default function () {
         return contributor().before(invocation, args);
       },
     },
-    esUpdateContributionReference: contributor(),
-    esActivateContribution: contributor(),
+    esUpdateContributionReference: contributor(published),
+    esActivateContribution: contributor(published),
     esDeletePrivateContribution: contributor({ allowActivated: false }),
     esDeactivateContribution: administrator,
     esUploadActivatedContributionToS3: administrator,
